@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spenders — Expense Manager</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <span class="brand-icon">₹</span>
+      <span class="brand-text">Spenders</span>
+    </div>
+    <nav class="nav" id="main-nav">
+      <button class="nav-btn active" data-view="home">Home</button>
+      <button class="nav-btn hidden" data-view="dashboard" id="nav-dashboard">Dashboard</button>
+      <button class="nav-btn hidden" data-view="expenses" id="nav-expenses">Expenses</button>
+      <button class="nav-btn hidden" data-view="settlement" id="nav-settlement">Settlement</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <!-- Home: groups list -->
+    <section id="view-home" class="view active">
+      <div class="page-header">
+        <h1>Your Groups</h1>
+        <p class="subtitle">Create a group for trips, roommates, or shared expenses.</p>
+      </div>
+      <div class="card">
+        <h2>Create Group</h2>
+        <form id="form-create-group" class="form-grid">
+          <label>
+            Group Name
+            <input type="text" name="groupName" required placeholder="Bangalore Trip" />
+          </label>
+          <label>
+            Description
+            <input type="text" name="description" placeholder="Trip expenses" />
+          </label>
+          <label>
+            Created Date
+            <input type="date" name="createdDate" />
+          </label>
+          <button type="submit" class="btn btn-primary">Create Group</button>
+        </form>
+      </div>
+      <div id="groups-list" class="groups-grid"></div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="view-dashboard" class="view">
+      <div class="page-header row-between">
+        <div>
+          <p class="eyebrow" id="group-eyebrow">Group</p>
+          <h1 id="group-title">Dashboard</h1>
+        </div>
+        <button class="btn btn-ghost" id="btn-back-groups">← All Groups</button>
+      </div>
+
+      <div class="stats-grid" id="stats-grid"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header row-between">
+            <h2>Participants</h2>
+          </div>
+          <form id="form-add-participant" class="inline-form">
+            <input type="text" name="name" placeholder="Add participant name" required />
+            <button type="submit" class="btn btn-primary">Add</button>
+          </form>
+          <ul id="participants-list" class="participant-list"></ul>
+        </div>
+
+        <div class="card">
+          <div class="card-header row-between">
+            <h2>Recent Expenses</h2>
+            <button class="btn btn-primary btn-sm" id="btn-go-add-expense">+ Add Expense</button>
+          </div>
+          <div id="recent-expenses"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Expenses -->
+    <section id="view-expenses" class="view">
+      <div class="page-header row-between">
+        <div>
+          <h1>Expenses</h1>
+          <p class="subtitle" id="expenses-subtitle">Track and filter all expenses</p>
+        </div>
+        <button class="btn btn-primary" id="btn-open-expense-modal">+ Add Expense</button>
+      </div>
+
+      <div class="card filters">
+        <div class="filter-row">
+          <label>
+            View
+            <select id="filter-view-mode">
+              <option value="all">All</option>
+              <option value="day">Day-wise</option>
+              <option value="month">Month-wise</option>
+            </select>
+          </label>
+          <label id="filter-date-wrap" class="hidden">
+            Date
+            <input type="date" id="filter-date" />
+          </label>
+          <label id="filter-month-wrap" class="hidden">
+            Month
+            <input type="month" id="filter-month" />
+          </label>
+          <label>
+            Participant
+            <select id="filter-participant">
+              <option value="">All</option>
+            </select>
+          </label>
+          <label>
+            Category
+            <input type="text" id="filter-category" placeholder="e.g. Food" />
+          </label>
+          <button class="btn btn-ghost" id="btn-clear-filters">Clear</button>
+        </div>
+      </div>
+
+      <div id="expenses-list" class="expenses-list"></div>
+    </section>
+
+    <!-- Settlement -->
+    <section id="view-settlement" class="view">
+      <div class="page-header">
+        <h1>Settlement</h1>
+        <p class="subtitle">Balances and minimum transfers to settle up</p>
+      </div>
+
+      <div class="stats-grid" id="settlement-summary"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <h2>Balance Summary</h2>
+          <div id="balance-cards" class="balance-grid"></div>
+        </div>
+        <div class="card">
+          <h2>Optimized Payments</h2>
+          <p class="hint">Minimum transactions using greedy matching</p>
+          <div id="transactions-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Expense modal -->
+  <dialog id="expense-modal" class="modal">
+    <form id="form-expense" class="modal-content">
+      <div class="modal-header row-between">
+        <h2 id="expense-modal-title">Add Expense</h2>
+        <button type="button" class="btn-icon" id="btn-close-modal" aria-label="Close">×</button>
+      </div>
+      <input type="hidden" name="expenseId" />
+      <div class="form-grid">
+        <label>
+          Title
+          <input type="text" name="title" required placeholder="Hotel / Food / Fuel" />
+        </label>
+        <label>
+          Amount (₹)
+          <input type="number" name="amount" required min="0" step="0.01" />
+        </label>
+        <label>
+          Date
+          <input type="date" name="date" required />
+        </label>
+        <label>
+          Category
+          <input type="text" name="category" placeholder="General" />
+        </label>
+        <label>
+          Paid By
+          <select name="paidBy" required id="expense-paid-by"></select>
+        </label>
+        <label>
+          Split Type
+          <select name="splitType" id="expense-split-type">
+            <option value="equal">Equal</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label class="full-width">
+          Participants (included in split)
+          <div id="expense-participants-checkboxes" class="checkbox-group"></div>
+        </label>
+        <label class="full-width hidden" id="custom-splits-wrap">
+          Custom splits (must equal total amount)
+          <div id="custom-splits-container"></div>
+        </label>
+        <label class="full-width">
+          Notes
+          <textarea name="notes" rows="2" placeholder="Optional comment"></textarea>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="btn-cancel-expense">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Expense</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
