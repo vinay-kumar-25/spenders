@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spenders — Expense Manager</title>
+  <title>Spenders - Expense Manager</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="header">
     <div class="brand">
-      <span class="brand-icon">₹</span>
+      <span class="brand-icon">Rs</span>
       <span class="brand-text">Spenders</span>
     </div>
     <nav class="nav" id="main-nav">
@@ -17,14 +17,29 @@
       <button class="nav-btn hidden" data-view="dashboard" id="nav-dashboard">Dashboard</button>
       <button class="nav-btn hidden" data-view="expenses" id="nav-expenses">Expenses</button>
       <button class="nav-btn hidden" data-view="settlement" id="nav-settlement">Settlement</button>
+      <button class="nav-btn hidden" id="btn-team-lock" type="button">Lock</button>
     </nav>
   </header>
 
   <main class="container">
     <div id="toast" class="toast hidden" role="status"></div>
 
+    <section id="view-access" class="view active">
+      <div class="access-panel">
+        <div class="card">
+          <p class="eyebrow">Team Access</p>
+          <h1>Spenders</h1>
+          <p class="subtitle">Enter the shared team code to open your expense workspace.</p>
+          <form id="form-team-access" class="inline-form access-form">
+            <input type="password" name="code" placeholder="Team code" autocomplete="current-password" />
+            <button type="submit" class="btn btn-primary">Open App</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
     <!-- Home: groups list -->
-    <section id="view-home" class="view active">
+    <section id="view-home" class="view">
       <div class="page-header">
         <h1>Your Groups</h1>
         <p class="subtitle">Create a group for trips, roommates, or shared expenses.</p>
@@ -99,7 +114,7 @@
           <label>
             View
             <select id="filter-view-mode">
-              <option value="all">All</option>
+              <option value="all">All date-wise</option>
               <option value="day">Day-wise</option>
               <option value="month">Month-wise</option>
             </select>
@@ -166,7 +181,7 @@
           <input type="text" name="title" required placeholder="Hotel / Food / Fuel" />
         </label>
         <label>
-          Amount (₹)
+          Amount (Rs.)
           <input type="number" name="amount" required min="0" step="0.01" />
         </label>
         <label>
@@ -206,6 +221,19 @@
         <button type="submit" class="btn btn-primary">Save Expense</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="explain-modal" class="modal modal-wide">
+    <div class="modal-content">
+      <div class="modal-header row-between">
+        <h2>Why this payment?</h2>
+        <button type="button" class="btn-icon" id="btn-close-explain" aria-label="Close">&times;</button>
+      </div>
+      <div id="explain-content"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="btn-ok-explain">Got it</button>
+      </div>
+    </div>
   </dialog>
 
   <script src="app.js"></script>

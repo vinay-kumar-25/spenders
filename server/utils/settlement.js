@@ -3,7 +3,7 @@
  * @param {Array<{ id: string, name: string, balance: number }>} balances
  * @returns {{ balances: typeof balances, transactions: Array<{ from: string, to: string, amount: number }> }}
  */
-function computeSettlement(balances) {
+function computeSettlement(balances, ledger = new Map()) {
   const creditors = [];
   const debtors = [];
 
@@ -36,6 +36,7 @@ function computeSettlement(balances) {
         to: creditor.name,
         toId: creditor.id,
         amount: roundedAmount,
+        explanation: buildTransactionExplanation(debtor, creditor, roundedAmount, ledger),
       });
     }
 
@@ -118,8 +119,89 @@ function getShares(expense) {
   return shares;
 }
 
+function expenseReason(expense) {
+  const title = (expense.title || '').trim() || 'Expense';
+  const notes = (expense.notes || '').trim();
+  if (notes && notes.toLowerCase() !== title.toLowerCase()) {
+    return `${title} — ${notes}`;
+  }
+  return title;
+}
+
+function buildLedger(participants, expenses) {
+  const ledger = new Map();
+  for (const p of participants) {
+    ledger.set(String(p._id), {
+      id: String(p._id),
+      name: p.name,
+      paidItems: [],
+      owedItems: [],
+    });
+  }
+
+  const sortedExpenses = [...expenses].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  for (const expense of sortedExpenses) {
+    const payerId = String(expense.paidBy._id || expense.paidBy);
+    const payerName = expense.paidBy.name || ledger.get(payerId)?.name || 'Unknown';
+    const common = {
+      expenseId: String(expense._id),
+      title: (expense.title || '').trim() || 'Expense',
+      reason: expenseReason(expense),
+      amount: toMoney(expense.amount),
+      date: expense.date,
+      paidBy: payerName,
+    };
+
+    const payer = ledger.get(payerId);
+    if (payer) payer.paidItems.push({ ...common, role: 'paid' });
+
+    const shares = getShares(expense);
+    for (const [participantId, share] of shares) {
+      const person = ledger.get(participantId);
+      if (person) {
+        person.owedItems.push({ ...common, share: toMoney(share), role: 'share' });
+      }
+    }
+  }
+
+  return ledger;
+}
+
 function toMoney(value) {
   return Math.round(Number(value || 0) * 100) / 100;
 }
 
-module.exports = { computeSettlement, buildBalances, getShares };
+function buildTransactionExplanation(debtor, creditor, amount, ledger) {
+  const debtorLedger = ledger.get(debtor.id);
+  const creditorLedger = ledger.get(creditor.id);
+  const debtorNet = buildPersonExplanation(debtor, debtorLedger, 'pays');
+  const creditorNet = buildPersonExplanation(creditor, creditorLedger, 'receives');
+
+  return {
+    summary: `${debtor.name} pays ${creditor.name} ${toMoney(amount)}. ${debtor.name} owes ${toMoney(Math.abs(debtorNet.balance))} net (share ${toMoney(debtorNet.totalOwed)} − paid ${toMoney(debtorNet.totalPaid)}). ${creditor.name} is owed ${toMoney(creditorNet.balance)} net (paid ${toMoney(creditorNet.totalPaid)} − share ${toMoney(creditorNet.totalOwed)}).`,
+    transferAmount: toMoney(amount),
+    debtor: debtorNet,
+    creditor: creditorNet,
+  };
+}
+
+function buildPersonExplanation(person, ledgerEntry, role) {
+  const paidItems = ledgerEntry?.paidItems || [];
+  const owedItems = ledgerEntry?.owedItems || [];
+  const totalPaid = toMoney(person.totalPaid);
+  const totalOwed = toMoney(person.totalOwed);
+  const balance = toMoney(person.totalPaid - person.totalOwed);
+
+  return {
+    id: person.id,
+    name: person.name,
+    role,
+    totalPaid,
+    totalOwed,
+    balance,
+    items: role === 'pays' ? owedItems : paidItems,
+  };
+}
+
+module.exports = { computeSettlement, buildBalances, buildLedger, getShares };

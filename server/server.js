@@ -12,10 +12,28 @@ const settlementsRouter = require('./routes/settlements');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/spenders';
+const TEAM_ACCESS_CODE = process.env.TEAM_ACCESS_CODE || '';
 
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
+
+app.get('/team-access/status', (_req, res) => {
+  res.json({ enabled: Boolean(TEAM_ACCESS_CODE) });
+});
+
+app.post('/team-access/verify', (req, res) => {
+  if (!TEAM_ACCESS_CODE) return res.json({ ok: true });
+  if (req.body?.code === TEAM_ACCESS_CODE) return res.json({ ok: true });
+  return res.status(401).json({ error: 'Invalid team access code' });
+});
+
+app.use((req, res, next) => {
+  if (!TEAM_ACCESS_CODE) return next();
+  if (req.path.startsWith('/api/') || req.path.startsWith('/team-access/')) return next();
+  if (req.get('x-team-access-code') === TEAM_ACCESS_CODE) return next();
+  return res.status(401).json({ error: 'Team access code is required' });
+});
 
 app.use('/groups', groupsRouter);
 app.use('/participants', participantsRouter);

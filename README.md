@@ -24,13 +24,21 @@ npm install
 copy .env.example .env
 ```
 
-4. Start MongoDB locally (if not using Atlas), then run the server:
+4. Optional: set a shared team access code in `.env`:
+
+```bash
+TEAM_ACCESS_CODE=your-team-code
+```
+
+Leave it blank if you want the app to open without any access screen.
+
+5. Start MongoDB locally (if not using Atlas), then run the server:
 
 ```bash
 npm start
 ```
 
-5. Open [http://localhost:3000](http://localhost:3000)
+6. Open [http://localhost:3000](http://localhost:3000)
 
 ## API Endpoints
 
@@ -47,7 +55,11 @@ npm start
 | PUT | `/expenses/:id` | Edit expense |
 | DELETE | `/expenses/:id` | Delete expense |
 | GET | `/settlements?groupId=` | Balances + minimum transfers |
+| GET | `/team-access/status` | Check whether shared team access is enabled |
+| POST | `/team-access/verify` | Verify the shared team access code |
 
 ## Settlement
 
 Uses a greedy algorithm: match the largest debtor with the largest creditor until all balances are zero, producing the minimum number of transactions for typical group splits.
+
+Each settlement transaction also includes an explanation object showing the payer's shares, the receiver's paid expenses, dates, categories, and notes so team members can verify why the amount is fair.

@@ -1,7 +1,7 @@
 const express = require('express');
 const Participant = require('../models/Participant');
 const Expense = require('../models/Expense');
-const { buildBalances, computeSettlement } = require('../utils/settlement');
+const { buildBalances, buildLedger, computeSettlement } = require('../utils/settlement');
 
 const router = express.Router();
 
@@ -14,10 +14,12 @@ router.get('/', async (req, res) => {
     const expenses = await Expense.find({ groupId })
       .populate('paidBy')
       .populate('participants')
-      .populate('customSplits.participantId');
+      .populate('customSplits.participantId')
+      .sort({ date: -1 });
 
     const rawBalances = buildBalances(participants, expenses);
-    const { balances, transactions } = computeSettlement(rawBalances);
+    const ledger = buildLedger(participants, expenses);
+    const { balances, transactions } = computeSettlement(rawBalances, ledger);
 
     const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
     const pendingCount = transactions.length;

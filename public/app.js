@@ -5,12 +5,14 @@ const state = {
   participants: [],
   expenses: [],
   settlement: null,
+  teamAccessRequired: false,
+  teamCode: localStorage.getItem('spendersTeamCode') || '',
 };
 
 const $ = (sel) => document.querySelector(sel);
 
 function formatMoney(n) {
-  return `₹${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  return `Rs. ${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function formatSignedMoney(n) {
@@ -38,8 +40,11 @@ function escapeHtml(str) {
 }
 
 async function api(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  if (state.teamCode) headers['x-team-access-code'] = state.teamCode;
+
   const res = await fetch(`${API}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
+    headers,
     ...options,
   });
   const data = await res.json().catch(() => ({}));
@@ -62,6 +67,25 @@ function setView(name) {
   });
 }
 
+async function initializeAccess() {
+  try {
+    const status = await api('/team-access/status');
+    state.teamAccessRequired = status.enabled;
+    $('#btn-team-lock').classList.toggle('hidden', !status.enabled);
+
+    if (!status.enabled || state.teamCode) {
+      setView('home');
+      await loadGroups();
+      return;
+    }
+
+    setView('access');
+  } catch (err) {
+    setView('access');
+    showToast(err.message, 'error');
+  }
+}
+
 function showGroupNav(show) {
   ['nav-dashboard', 'nav-expenses', 'nav-settlement'].forEach((id) => {
     document.getElementById(id).classList.toggle('hidden', !show);
@@ -71,6 +95,44 @@ function showGroupNav(show) {
 function participantName(id) {
   const p = state.participants.find((x) => String(x._id) === String(id));
   return p?.name || 'Unknown';
+}
+
+function participantColor(idOrName) {
+  const key = String(idOrName || 'unknown');
+  const colors = [
+    '#2563eb',
+    '#16a34a',
+    '#dc2626',
+    '#9333ea',
+    '#ea580c',
+    '#0891b2',
+    '#be123c',
+    '#4f46e5',
+    '#0f766e',
+    '#a16207',
+    '#7c3aed',
+    '#15803d',
+  ];
+  const participantIndex = state.participants.findIndex(
+    (p) => String(p._id) === key || p.name.toLowerCase() === key.toLowerCase()
+  );
+  if (participantIndex >= 0) return colors[participantIndex % colors.length];
+
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return colors[hash % colors.length];
+}
+
+function participantBadgeHtml(person, fallbackName = '') {
+  const id = String(person?._id || person?.id || person || fallbackName);
+  const name = person?.name || fallbackName || participantName(id);
+  return `<span class="person-badge" style="--person-color:${participantColor(id)}">${escapeHtml(name)}</span>`;
+}
+
+function participantBadgesHtml(people) {
+  return (people || []).map((p) => participantBadgeHtml(p)).join('');
 }
 
 async function loadGroups() {
@@ -171,7 +233,7 @@ function renderParticipants() {
     .map(
       (p) => `
     <li class="participant-item" data-id="${p._id}">
-      <span class="participant-name">${escapeHtml(p.name)}</span>
+      ${participantBadgeHtml(p)}
       <div class="participant-actions">
         <button type="button" class="btn btn-ghost btn-sm btn-edit-participant">Edit</button>
         <button type="button" class="btn btn-danger btn-sm btn-delete-participant">Remove</button>
@@ -215,21 +277,20 @@ function renderParticipants() {
 }
 
 function expenseCardBody(expense) {
-  const paidBy = expense.paidBy?.name || participantName(expense.paidBy);
-  const names = (expense.participants || []).map((p) => p.name || participantName(p)).join(', ');
+  const paidByBadge = participantBadgeHtml(expense.paidBy, participantName(expense.paidBy));
+  const participantBadges = participantBadgesHtml(expense.participants);
   return `
     <div class="expense-card-header">
       <h3 class="expense-title">${escapeHtml(expense.title)}</h3>
       <span class="expense-amount">${formatMoney(expense.amount)}</span>
     </div>
     <div class="expense-meta">
-      <span>Paid by: <strong>${escapeHtml(paidBy)}</strong></span>
-      <span>Split: ${expense.splitType}</span>
-      <span>Date: ${formatDate(expense.date)}</span>
-      <span>Category: ${escapeHtml(expense.category || 'General')}</span>
+      <span>${formatDate(expense.date)}</span>
+      <span>Paid by ${paidByBadge}</span>
+      <span>${expense.splitType === 'custom' ? 'Custom split' : 'Equal split'}</span>
     </div>
-    <div class="expense-meta">Participants: ${escapeHtml(names)}</div>
-    ${expense.notes ? `<p class="expense-notes">${escapeHtml(expense.notes)}</p>` : ''}
+    ${expense.notes?.trim() && expense.notes.trim().toLowerCase() !== (expense.title || '').trim().toLowerCase() ? `<p class="expense-reason">${escapeHtml(expense.notes.trim())}</p>` : ''}
+    <div class="expense-meta participant-badges">Split with ${participantBadges}</div>
   `;
 }
 
@@ -253,7 +314,7 @@ function renderExpenses() {
 
   const viewMode = $('#filter-view-mode')?.value || 'all';
 
-  if (viewMode === 'day' || viewMode === 'month') {
+  if (viewMode === 'all' || viewMode === 'day' || viewMode === 'month') {
     const groups = groupExpensesByDate(state.expenses, viewMode);
     container.innerHTML = Object.entries(groups)
       .map(
@@ -330,7 +391,7 @@ function renderSettlement() {
       return `
       <div class="balance-row">
         <div>
-          <strong>${escapeHtml(b.name)}</strong>
+          ${participantBadgeHtml(b)}
           <div class="hint">Paid ${formatMoney(b.totalPaid)} · Owes ${formatMoney(b.totalOwed)}</div>
         </div>
         <span class="${cls}">${formatSignedMoney(b.balance)}</span>
@@ -346,15 +407,235 @@ function renderSettlement() {
 
   txEl.innerHTML = s.transactions
     .map(
-      (t) => `
+      (t, index) => `
     <div class="transaction-item">
-      <span><strong>${escapeHtml(t.from)}</strong></span>
+      ${participantBadgeHtml({ id: t.fromId, name: t.from })}
       <span class="transaction-arrow">→</span>
-      <span><strong>${escapeHtml(t.to)}</strong></span>
+      ${participantBadgeHtml({ id: t.toId, name: t.to })}
       <span class="transaction-amount">${formatMoney(t.amount)}</span>
+      <button type="button" class="btn btn-ghost btn-sm btn-explain-transaction" data-index="${index}">Explain</button>
     </div>`
     )
     .join('');
+
+  txEl.querySelectorAll('.btn-explain-transaction').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openExplanationModal(s.transactions[Number(btn.dataset.index)]);
+    });
+  });
+}
+
+function openExplanationModal(transaction) {
+  const explanation = transaction.explanation || buildClientExplanation(transaction);
+  if (!explanation) {
+    showToast('Explanation is not available for this settlement', 'error');
+    return;
+  }
+
+  $('#explain-content').innerHTML = `
+    <div class="explain-summary">
+      <div class="explain-transfer">
+        ${participantBadgeHtml({ id: transaction.fromId, name: transaction.from })}
+        <span class="transaction-arrow">→</span>
+        ${participantBadgeHtml({ id: transaction.toId, name: transaction.to })}
+        <span class="transaction-amount">${formatMoney(transaction.amount)}</span>
+      </div>
+      <p class="explain-oneline">${escapeHtml(`${transaction.from} pays ${transaction.to} only to settle the net balance. No expense is being repartitioned here.`)}</p>
+    </div>
+    <div class="reason-grid">
+      ${personReasonHtml(explanation.debtor, 'Giver reason', 'giver')}
+      ${personReasonHtml(explanation.creditor, 'Taker reason', 'taker')}
+    </div>
+  `;
+  $('#explain-modal').showModal();
+}
+
+function expenseReasonFromItem(item) {
+  if (item.reason) return item.reason;
+  const title = (item.title || '').trim() || 'Expense';
+  const notes = (item.notes || '').trim();
+  if (notes && notes.toLowerCase() !== title.toLowerCase()) return `${title} — ${notes}`;
+  return title;
+}
+
+function expenseReasonFromExpense(expense) {
+  const title = (expense.title || '').trim() || 'Expense';
+  const notes = (expense.notes || '').trim();
+  if (notes && notes.toLowerCase() !== title.toLowerCase()) return `${title} — ${notes}`;
+  return title;
+}
+
+function buildClientExplanation(transaction) {
+  const balances = state.settlement?.balances || [];
+  const debtorBalance = balances.find((b) => String(b.id) === String(transaction.fromId));
+  const creditorBalance = balances.find((b) => String(b.id) === String(transaction.toId));
+  if (!debtorBalance || !creditorBalance) return null;
+
+  const debtor = buildClientPersonExplanation(debtorBalance, 'pays');
+  const creditor = buildClientPersonExplanation(creditorBalance, 'receives');
+
+  return {
+    summary: `${transaction.from} pays ${transaction.to} ${formatMoney(transaction.amount)}. ${transaction.from} owes ${formatMoney(Math.abs(debtor.balance))} net. ${transaction.to} is owed ${formatMoney(creditor.balance)} net.`,
+    transferAmount: Number(transaction.amount),
+    debtor,
+    creditor,
+  };
+}
+
+function buildClientPersonExplanation(person, role) {
+  const personId = String(person.id);
+  const items = [];
+
+  for (const expense of state.expenses) {
+    const payerId = String(expense.paidBy?._id || expense.paidBy);
+    const base = {
+      expenseId: String(expense._id),
+      title: expense.title,
+      reason: expenseReasonFromExpense(expense),
+      amount: Number(expense.amount),
+      date: expense.date,
+      paidBy: expense.paidBy?.name || participantName(expense.paidBy),
+    };
+
+    if (role === 'receives' && payerId === personId) {
+      items.push({ ...base, role: 'paid' });
+      continue;
+    }
+
+    if (role === 'pays') {
+      const shares = getClientExpenseShares(expense);
+      if (shares.has(personId)) {
+        items.push({ ...base, share: shares.get(personId), role: 'share' });
+      }
+    }
+  }
+
+  items.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  const totalPaid = Number(person.totalPaid || 0);
+  const totalOwed = Number(person.totalOwed || 0);
+
+  return {
+    id: person.id,
+    name: person.name,
+    role,
+    totalPaid,
+    totalOwed,
+    balance: roundMoney(totalPaid - totalOwed),
+    items,
+  };
+}
+
+function getClientExpenseShares(expense) {
+  const shares = new Map();
+  const participantIds = (expense.participants || []).map((p) => String(p._id || p));
+
+  if (expense.splitType === 'custom' && expense.customSplits?.length) {
+    expense.customSplits.forEach((split) => {
+      const id = String(split.participantId?._id || split.participantId);
+      shares.set(id, roundMoney((shares.get(id) || 0) + Number(split.amount || 0)));
+    });
+    return shares;
+  }
+
+  const cents = Math.round(Number(expense.amount || 0) * 100);
+  const baseShare = Math.floor(cents / participantIds.length);
+  let remainder = cents % participantIds.length;
+  participantIds.forEach((id) => {
+    const share = baseShare + (remainder > 0 ? 1 : 0);
+    shares.set(id, share / 100);
+    remainder -= 1;
+  });
+  return shares;
+}
+
+function roundMoney(value) {
+  return Math.round(Number(value || 0) * 100) / 100;
+}
+
+function personReasonHtml(person, heading) {
+  const items =
+    person.items ||
+    (person.role === 'pays' ? person.owedItems : person.role === 'receives' ? person.paidItems : null) ||
+    person.owedItems ||
+    person.paidItems ||
+    [];
+  const isPayer = person.role === 'pays' || (!person.role && items[0]?.share != null);
+  const netLine = isPayer
+    ? `Owes ${formatMoney(Math.abs(person.balance))} net — share ${formatMoney(person.totalOwed)} minus paid ${formatMoney(person.totalPaid)}.`
+    : `Owed ${formatMoney(person.balance)} net — paid ${formatMoney(person.totalPaid)} minus share ${formatMoney(person.totalOwed)}.`;
+  const listLabel = isPayer ? 'Their share of expenses' : 'Expenses they paid for the group';
+  const rows = items.length
+    ? items.map((item) => ledgerRowHtml(item, isPayer)).join('')
+    : '<li class="ledger-empty">No related expenses.</li>';
+
+  return `
+    <section class="reason-card">
+      <h3>${escapeHtml(heading)} · ${participantBadgeHtml(person)}</h3>
+      <p class="reason-net">${escapeHtml(netLine)}</p>
+      <h4>${escapeHtml(listLabel)}</h4>
+      <ul class="ledger-list">${rows}</ul>
+    </section>`;
+}
+
+function ledgerRowHtml(item, isPayer) {
+  const amount = isPayer ? item.share : item.amount;
+  const paidBy =
+    isPayer && item.paidBy ? ` · paid by ${item.paidBy}` : '';
+  return `
+    <li>
+      <strong>${formatMoney(amount)}</strong>
+      <span>${escapeHtml(expenseReasonFromItem(item))}${escapeHtml(paidBy)} · ${formatDate(item.date)}</span>
+    </li>`;
+}
+
+function personReasonHtml(person, heading, role) {
+  const totalPaid = roundMoney(person.totalPaid);
+  const participantAmount = roundMoney(person.totalOwed);
+  const commentItems = getRecordedCommentItems(person, role);
+  const commentRows = commentItems.length
+    ? commentItems.map((item) => recordedCommentRowHtml(item, role)).join('')
+    : '<li class="ledger-empty">No comments were added in the related expense records.</li>';
+  const reason =
+    role === 'giver'
+      ? `${person.name} paid less than their participant amount, so they need to give the pending balance.`
+      : `${person.name} paid more than their participant amount, so they should receive the extra paid amount.`;
+  const differenceLabel = role === 'giver' ? 'Pending balance' : 'Extra paid';
+  const differenceAmount =
+    role === 'giver'
+      ? Math.max(participantAmount - totalPaid, 0)
+      : Math.max(totalPaid - participantAmount, 0);
+
+  return `
+    <section class="reason-card">
+      <h3>${escapeHtml(heading)} ${participantBadgeHtml(person)}</h3>
+      <p class="reason-net">${escapeHtml(reason)}</p>
+      <div class="reason-amounts">
+        <span>Total paid <strong>${formatMoney(totalPaid)}</strong></span>
+        <span>Participant amount <strong>${formatMoney(participantAmount)}</strong></span>
+        <span>${escapeHtml(differenceLabel)} <strong>${formatMoney(differenceAmount)}</strong></span>
+      </div>
+      <h4>${role === 'giver' ? 'Comments from their shares' : 'Comments from their payments'}</h4>
+      <ul class="ledger-list">${commentRows}</ul>
+    </section>`;
+}
+
+function getRecordedCommentItems(person, role) {
+  if (person.items?.length) return person.items;
+  if (role === 'giver') return person.owedItems || [];
+  return person.paidItems || [];
+}
+
+function recordedCommentRowHtml(item, role) {
+  const amount = role === 'giver' ? item.share : item.amount;
+  const comment = item.notes?.trim() || item.reason || item.title || 'No comment added';
+  const paidBy = role === 'giver' && item.paidBy ? ` · paid by ${item.paidBy}` : '';
+
+  return `
+    <li>
+      <strong>${formatMoney(amount)}</strong>
+      <span>${escapeHtml(comment)}${escapeHtml(paidBy)} · ${formatDate(item.date)}</span>
+    </li>`;
 }
 
 function populateFilters() {
@@ -399,7 +680,7 @@ function updateCustomSplitsUI() {
       const name = participantName(cb.value);
       return `
       <div class="custom-split-row" data-id="${cb.value}">
-        <span>${escapeHtml(name)}</span>
+        ${participantBadgeHtml(cb.value, name)}
         <input type="number" min="0" step="0.01" data-participant-id="${cb.value}" placeholder="Share amount" />
       </div>`;
     })
@@ -421,7 +702,7 @@ function openExpenseModal(expense = null) {
 
   if (expense) {
     form.title.value = expense.title;
-    form.amount.value = expense.amount;
+    form.amount.value = Number(expense.amount).toFixed(2);
     form.category.value = expense.category || '';
     form.paidBy.value = expense.paidBy?._id || expense.paidBy;
     form.splitType.value = expense.splitType;
@@ -437,7 +718,7 @@ function openExpenseModal(expense = null) {
       expense.customSplits?.forEach((s) => {
         const id = s.participantId?._id || s.participantId;
         const input = document.querySelector(`#custom-splits-container input[data-participant-id="${id}"]`);
-        if (input) input.value = s.amount;
+        if (input) input.value = Number(s.amount).toFixed(2);
       });
     }
   }
@@ -510,8 +791,39 @@ function updateFilterVisibility() {
 }
 
 function setupEventListeners() {
+  $('#form-team-access').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = e.target.code.value.trim();
+    try {
+      await api('/team-access/verify', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      });
+      state.teamCode = code;
+      localStorage.setItem('spendersTeamCode', code);
+      showToast('Team access unlocked');
+      setView('home');
+      await loadGroups();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  $('#btn-team-lock').addEventListener('click', () => {
+    state.teamCode = '';
+    localStorage.removeItem('spendersTeamCode');
+    state.currentGroup = null;
+    showGroupNav(false);
+    setView('access');
+  });
+
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.id === 'btn-team-lock') return;
+      if (state.teamAccessRequired && !state.teamCode) {
+        setView('access');
+        return;
+      }
       const view = btn.dataset.view;
       if (view === 'home') {
         state.currentGroup = null;
@@ -572,6 +884,8 @@ function setupEventListeners() {
   $('#btn-open-expense-modal').addEventListener('click', () => openExpenseModal());
   $('#btn-close-modal').addEventListener('click', () => $('#expense-modal').close());
   $('#btn-cancel-expense').addEventListener('click', () => $('#expense-modal').close());
+  $('#btn-close-explain').addEventListener('click', () => $('#explain-modal').close());
+  $('#btn-ok-explain').addEventListener('click', () => $('#explain-modal').close());
 
   $('#expense-split-type').addEventListener('change', updateCustomSplitsUI);
   $('#expense-participants-checkboxes').addEventListener('change', updateCustomSplitsUI);
@@ -646,5 +960,5 @@ document.addEventListener('DOMContentLoaded', () => {
   if (dateInput) dateInput.value = todayISO();
   setupEventListeners();
   updateFilterVisibility();
-  loadGroups().catch((err) => showToast(err.message, 'error'));
+  initializeAccess();
 });
