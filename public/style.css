@@ -1,17 +1,18 @@
 :root {
-  --bg: #0f1419;
-  --surface: #1a2332;
-  --surface-2: #243044;
-  --border: #2d3f56;
-  --text: #e8eef7;
-  --text-muted: #8fa3bf;
-  --primary: #3b82f6;
-  --primary-hover: #2563eb;
-  --success: #22c55e;
-  --danger: #ef4444;
-  --warning: #f59e0b;
-  --radius: 12px;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --bg: #f7fbf7;
+  --surface: #ffffff;
+  --surface-2: #f1f7f2;
+  --surface-3: #e6f2e8;
+  --border: #d8e4da;
+  --text: #10231b;
+  --text-muted: #5d6f64;
+  --primary: #13aa52;
+  --primary-hover: #0f8f45;
+  --success: #13aa52;
+  --danger: #db3030;
+  --warning: #b7791f;
+  --radius: 8px;
+  --shadow: 0 10px 28px rgba(15, 89, 55, 0.08);
   --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
@@ -24,7 +25,9 @@
 body {
   margin: 0;
   font-family: var(--font);
-  background: var(--bg);
+  background:
+    radial-gradient(circle at top left, rgba(19, 170, 82, 0.1), transparent 30rem),
+    var(--bg);
   color: var(--text);
   line-height: 1.5;
   min-height: 100vh;
@@ -35,11 +38,12 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 1rem 1.5rem;
-  background: var(--surface);
+  background: rgba(255, 255, 255, 0.9);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
   z-index: 100;
+  backdrop-filter: blur(14px);
 }
 
 .brand {
@@ -56,8 +60,9 @@ body {
   display: grid;
   place-items: center;
   background: var(--primary);
-  border-radius: 10px;
-  font-size: 1.1rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: white;
 }
 
 .nav {
@@ -71,16 +76,16 @@ body {
   border: 1px solid transparent;
   color: var(--text-muted);
   padding: 0.45rem 0.85rem;
-  border-radius: 8px;
+  border-radius: 999px;
   cursor: pointer;
   font-size: 0.9rem;
 }
 
 .nav-btn:hover,
 .nav-btn.active {
-  color: var(--text);
-  background: var(--surface-2);
-  border-color: var(--border);
+  color: #0b3b24;
+  background: #e7f5ec;
+  border-color: #b7ddc5;
 }
 
 .container {
@@ -155,6 +160,7 @@ body {
 .card h2 {
   margin: 0 0 1rem;
   font-size: 1.1rem;
+  color: #0b3b24;
 }
 
 .card-header {
@@ -183,7 +189,7 @@ body {
 input,
 select,
 textarea {
-  background: var(--surface-2);
+  background: #ffffff;
   border: 1px solid var(--border);
   color: var(--text);
   padding: 0.6rem 0.75rem;
@@ -195,13 +201,27 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid var(--primary);
-  border-color: transparent;
+  outline: 3px solid rgba(19, 170, 82, 0.16);
+  border-color: var(--primary);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: #adcab7;
+}
+
+button,
+.btn,
+.group-card,
+.expense-card,
+.transaction-item {
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
 .btn {
   border: none;
-  border-radius: 8px;
+  border-radius: 999px;
   padding: 0.6rem 1rem;
   font-size: 0.9rem;
   cursor: pointer;
@@ -216,22 +236,28 @@ textarea:focus {
 
 .btn-primary:hover {
   background: var(--primary-hover);
+  transform: translateY(-1px);
 }
 
 .btn-ghost {
-  background: var(--surface-2);
+  background: #ffffff;
   color: var(--text);
   border: 1px solid var(--border);
 }
 
 .btn-ghost:hover {
-  background: var(--border);
+  background: #eef7f0;
+  border-color: #b7ddc5;
 }
 
 .btn-danger {
-  background: transparent;
+  background: #fff;
   color: var(--danger);
   border: 1px solid var(--danger);
+}
+
+.btn-danger:hover {
+  background: #fff5f5;
 }
 
 .btn-sm {
@@ -277,6 +303,12 @@ textarea:focus {
 .group-card:hover {
   border-color: var(--primary);
   transform: translateY(-2px);
+  box-shadow: 0 14px 34px rgba(15, 89, 55, 0.12);
+}
+
+.btn-icon:hover {
+  color: var(--text);
+  transform: scale(1.05);
 }
 
 .group-card h3 {
@@ -297,7 +329,7 @@ textarea:focus {
 }
 
 .stat-card {
-  background: var(--surface);
+  background: linear-gradient(180deg, #ffffff, #f6fbf7);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1rem 1.25rem;
@@ -312,6 +344,7 @@ textarea:focus {
 .stat-card .value {
   font-size: 1.5rem;
   font-weight: 700;
+  color: #0b3b24;
 }
 
 .two-col {
@@ -390,6 +423,7 @@ textarea:focus {
   line-height: 1;
   vertical-align: middle;
   white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(16, 35, 27, 0.12);
 }
 
 .participant-badges {
@@ -411,6 +445,11 @@ textarea:focus {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1.25rem;
+}
+
+.expense-card:hover {
+  border-color: #b7ddc5;
+  box-shadow: 0 12px 30px rgba(15, 89, 55, 0.09);
 }
 
 .expense-card-header {
@@ -480,6 +519,12 @@ textarea:focus {
   padding: 0.75rem 1rem;
   background: var(--surface-2);
   border-radius: 8px;
+  border: 1px solid transparent;
+}
+
+.balance-row:hover {
+  border-color: #b7ddc5;
+  background: #f7fbf7;
 }
 
 .balance-positive {
@@ -504,6 +549,13 @@ textarea:focus {
   background: var(--surface-2);
   border-radius: 8px;
   margin-bottom: 0.5rem;
+  border: 1px solid transparent;
+}
+
+.transaction-item:hover {
+  border-color: #b7ddc5;
+  background: #f7fbf7;
+  transform: translateX(2px);
 }
 
 .transaction-arrow {
@@ -522,11 +574,12 @@ textarea:focus {
 }
 
 .explain-summary {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #f1f8f3, #ffffff);
+  border: 1px solid #c8e4cf;
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 1rem;
+  animation: slide-soft 0.24s ease-out both;
 }
 
 .explain-transfer {
@@ -579,6 +632,11 @@ textarea:focus {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 1rem;
+  animation: slide-soft 0.28s ease-out both;
+}
+
+.reason-card:nth-child(2) {
+  animation-delay: 0.04s;
 }
 
 .reason-card h3 {
@@ -604,6 +662,10 @@ textarea:focus {
   justify-content: space-between;
   gap: 1rem;
   color: var(--text-muted);
+  background: #f7fbf7;
+  border: 1px solid #e1ebe3;
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
 }
 
 .reason-amounts strong {
@@ -635,13 +697,15 @@ textarea:focus {
 }
 
 .ledger-list li {
-  background: var(--surface-2);
+  background: #f7fbf7;
+  border: 1px solid #e1ebe3;
   border-radius: 8px;
   padding: 0.75rem;
   margin-bottom: 0.5rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  animation: row-in 0.22s ease-out both;
 }
 
 .ledger-list span,
@@ -679,7 +743,6 @@ textarea:focus {
 
 .custom-split-row span {
   min-width: 80px;
-  color: var(--text);
 }
 
 .custom-split-row input {
@@ -702,7 +765,8 @@ textarea:focus {
 }
 
 .modal::backdrop {
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(16, 35, 27, 0.38);
+  backdrop-filter: blur(4px);
 }
 
 .modal-content {
@@ -711,6 +775,15 @@ textarea:focus {
   border-radius: var(--radius);
   padding: 1.25rem;
   margin: 0;
+  box-shadow: 0 28px 80px rgba(16, 35, 27, 0.22);
+}
+
+.modal[open] .modal-content {
+  animation: modal-pop 0.22s ease-out;
+}
+
+.modal[open]::backdrop {
+  animation: backdrop-fade 0.18s ease-out;
 }
 
 .modal-header {
@@ -732,7 +805,7 @@ textarea:focus {
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
-  background: var(--surface-2);
+  background: #ffffff;
   border: 1px solid var(--border);
   padding: 0.75rem 1.25rem;
   border-radius: 8px;
@@ -743,7 +816,7 @@ textarea:focus {
 
 .toast.error {
   border-color: var(--danger);
-  color: #fecaca;
+  color: var(--danger);
 }
 
 .toast.success {
@@ -758,4 +831,57 @@ textarea:focus {
   text-align: center;
   color: var(--text-muted);
   padding: 2rem 1rem;
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes backdrop-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-soft {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
 }
